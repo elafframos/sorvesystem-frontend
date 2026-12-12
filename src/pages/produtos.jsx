@@ -71,7 +71,7 @@ function Produtos({ produtos = [], aoAlterar }) {
   return (
     <div style={styles.container}>
       <div style={styles.card}>
-        <h3>{editandoId ? "Editar Picolé" : "Novo Produto"}</h3>
+        <h3>{editandoId ? "Editar Picolé" : "Novo Produto"}</h3> <br />
         <form onSubmit={handleSubmit}>
           <input placeholder="Cód" value={form.codigo} onChange={e => setForm({...form, codigo: e.target.value})} style={styles.input} />
           <input placeholder="Sabor" value={form.nome} onChange={e => setForm({...form, nome: e.target.value})} style={styles.input} />
@@ -84,6 +84,7 @@ function Produtos({ produtos = [], aoAlterar }) {
         </form>
       </div>
 
+      <h3>Produtos</h3>
       <div style={styles.card}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr style={{ textAlign: 'left', color: '#667' }}><th>Cód</th><th>Sabor</th><th>Preço</th><th>Estoque</th><th>Ações</th></tr></thead>
