@@ -90,7 +90,6 @@ function Dashboard() {
       .then(data => {
         const listaVendas = Array.isArray(data) ? data : (data.results || []);
 
-        // Agrupa os registros que pertencem à mesma venda (mesmo segundo + método + operador)
         const vendasAgrupadas = listaVendas.reduce((acc, item) => {
           const timestampBase = item.data_venda ? item.data_venda.slice(0, 19) : String(item.id);
           const metodoAtual = item.metodo || item.forma_pagamento || '';
@@ -98,8 +97,12 @@ function Dashboard() {
           const chaveVenda = `${timestampBase}_${metodoAtual}_${operadorAtual}`;
 
           const qtd = Number(item.quantidade_vendida ?? item.quantidade ?? item.qtd ?? 1);
-          const valorItem = Number(item.valor_recebido ?? item.valor_total ?? (Number(item.preco || 0) * qtd) ?? 0);
-          const trocoItem = Number(item.troco || 0);
+          const valorRecebidoVenda = Number(item.valor_recebido || 0);
+          const trocoVenda = Number(item.troco || 0);
+
+          // Valor líquido dos produtos na venda (desconta o troco quando pago em dinheiro)
+          const totalProdutosVenda = Math.max(valorRecebidoVenda - trocoVenda, 0);
+
           const nomeProduto =
             item.produto_nome ||
             item.sabor ||
@@ -113,29 +116,49 @@ function Dashboard() {
               metodo: metodoAtual,
               operador: operadorAtual,
               quantidade_vendida: 0,
-              valor_recebido: 0,
-              troco: 0,
-              itens: []
+              // Guarda o valor recebido da venda (sem somar repetido por cada item do carrinho)
+              valor_recebido: valorRecebidoVenda,
+              valor_total_venda: totalProdutosVenda,
+              troco: trocoVenda,
+              itens: [],
             };
+          } else {
+            // Garante o maior valor caso algum registro venha zerado
+            acc[chaveVenda].valor_recebido = Math.max(acc[chaveVenda].valor_recebido, valorRecebidoVenda);
+            acc[chaveVenda].troco = Math.max(acc[chaveVenda].troco, trocoVenda);
+            acc[chaveVenda].valor_total_venda = Math.max(
+              acc[chaveVenda].valor_total_venda,
+              totalProdutosVenda
+            );
           }
 
           acc[chaveVenda].quantidade_vendida += qtd;
-          acc[chaveVenda].valor_recebido += valorItem;
-          // Se o troco vier igual em cada item do mesmo carrinho, pega o maior; se vier só em um, pega ele
-          acc[chaveVenda].troco = Math.max(acc[chaveVenda].troco, trocoItem);
 
-          const itemExistente = acc[chaveVenda].itens.find(p => p.nome === nomeProduto);
+          const itemExistente = acc[chaveVenda].itens.find((p) => p.nome === nomeProduto);
           if (itemExistente) {
             itemExistente.qtd += qtd;
-            itemExistente.subtotal += valorItem;
           } else {
             acc[chaveVenda].itens.push({
               id: typeof item.produto === 'object' ? item.produto?.id : (item.produto ?? item.id),
               nome: nomeProduto,
-              qtd: qtd,
-              subtotal: valorItem
+              qtd,
             });
           }
+
+          const precoUnitItem = Number(
+            item.preco ??
+            item.preco_unitario ??
+            item.produto?.preco ??
+            0
+          );
+
+          const totalQtdVenda = acc[chaveVenda].quantidade_vendida || 1;
+          const valorUnitarioFallback = acc[chaveVenda].valor_total_venda / totalQtdVenda;
+
+          acc[chaveVenda].itens = acc[chaveVenda].itens.map((prod) => ({
+            ...prod,
+            preco: precoUnitItem > 0 ? precoUnitItem : (prod.preco ?? valorUnitarioFallback),
+          }));
 
           return acc;
         }, {});
@@ -154,7 +177,7 @@ function Dashboard() {
 
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
 
-    // Gera chave de 44 dígitos e protocolo (mesma lógica do seu script Python)
+    // Gera chave de 44 dígitos e protocolo 
     const chaveRaw = Array.from({ length: 44 }, () => Math.floor(Math.random() * 10)).join('');
     const chaveFormatada = chaveRaw.match(/.{1,4}/g).join(' ');
     const anoAtual = new Date().getFullYear();
@@ -239,7 +262,7 @@ function Dashboard() {
       },
     });
 
-    // 5. Tabela de picolés vendidos (usando venda.itens que você já agrupou no reduce)
+    // 5. Tabela de picolés vendidos (usando venda.itens que já agrupou no reduce)
     const itensVenda = venda.itens || [];
     let subtotalGeral = 0;
 
@@ -419,7 +442,7 @@ function Dashboard() {
               <ul style={{ margin: '8px 0 0', paddingLeft: '20px' }}>
                 {(vendaSelecionada.itens || []).map((item, idx) => (
                   <li key={idx} style={{ marginBottom: '6px' }}>
-                    <strong>{item.qtd}x</strong> {item.nome} — R$ {formatarMoeda(item.subtotal)}
+                    <strong>{item.qtd}x</strong> {item.nome} — R$ {formatarMoeda(item.preco)}
                   </li>
                 ))}
               </ul>
