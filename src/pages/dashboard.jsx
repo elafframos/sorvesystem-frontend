@@ -324,10 +324,12 @@ function Dashboard() {
   const resumoGraficos = useMemo(() => {
   const porMetodo = { PIX: 0, DIN: 0, DEB: 0, CRE: 0 };
   const porDiaMap = {};
+  let totalGeral = 0;
 
   vendas.forEach((venda) => {
     const valor = Number(venda.valor_total_venda ?? venda.valor_recebido ?? 0);
     const metodo = venda.metodo || 'OUTROS';
+    totalGeral += valor;
     porMetodo[metodo] = (porMetodo[metodo] || 0) + valor;
 
     const dataObj = venda.data_venda ? new Date(venda.data_venda) : null;
@@ -354,121 +356,135 @@ function Dashboard() {
 
   const maxDia = Math.max(...diasLista.map((d) => d.total), 1);
 
-  return { metodoLista, maxMetodo, diasLista, maxDia };
-}, [vendas]);
+  return { totalGeral, metodoLista, maxMetodo, diasLista, maxDia };
+  }, [vendas]);
 
 
   return (
     <div className="erp-shell">
-      <main className="erp-main">
-        <div className="erp-container">
-          <div className="erp-card">
-            <h3>Vendas</h3> <br />
-            <div className="erp-charts-grid">
-              <div className="erp-chart-box">
-                <div className="erp-chart-title">Faturamento por Método</div>
-                {resumoGraficos.metodoLista.map(({ metodo, total }) => {
-                  const largura = Math.round((total / resumoGraficos.maxMetodo) * 100);
+  <main className="erp-main">
+    <div className="erp-container">
+      <div className="erp-overview-section">
+        <div className="erp-summary-banner">
+          <span className="erp-summary-label">Valor Total (líquido)</span>
+          <strong className="erp-summary-value">
+            R$ {formatarMoeda(resumoGraficos.totalGeral)}
+          </strong>
+        </div>
+
+        <div className="erp-charts-grid">
+          <div className="erp-chart-box">
+            <div className="erp-chart-title">Faturamento por Método</div>
+              {resumoGraficos.metodoLista.map(({ metodo, total }) => {
+                const largura = Math.round((total / resumoGraficos.maxMetodo) * 100);
+                return (
+                  <div key={metodo} className="erp-bar-row">
+                    <span className="erp-bar-label">{metodo}</span>
+                    <div className="erp-bar-track">
+                      <div className="erp-bar-fill" style={{ width: `${largura}%` }} />
+                    </div>
+                    <span className="erp-bar-value">R$ {formatarMoeda(total)}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="erp-chart-box">
+              <div className="erp-chart-title">Últimos Dias (R$)</div>
+              <div className="erp-columns">
+                {resumoGraficos.diasLista.map(({ dia, total }) => {
+                  const altura = Math.max(
+                    Math.round((total / resumoGraficos.maxDia) * 100),
+                    total > 0 ? 8 : 0
+                  );
                   return (
-                    <div key={metodo} className="erp-bar-row">
-                      <span className="erp-bar-label">{metodo}</span>
-                      <div className="erp-bar-track">
-                        <div className="erp-bar-fill" style={{ width: `${largura}%` }} />
+                    <div key={dia} className="erp-col-item">
+                      <span className="erp-col-value">{formatarMoeda(total)}</span>
+                      <div className="erp-col-track">
+                        <div className="erp-col-fill" style={{ height: `${altura}%` }} />
                       </div>
-                      <span className="erp-bar-value">R$ {formatarMoeda(total)}</span>
+                      <span className="erp-col-label">{dia}</span>
                     </div>
                   );
                 })}
               </div>
-
-              <div className="erp-chart-box">
-                <div className="erp-chart-title">Últimos Dias (R$)</div>
-                <div className="erp-columns">
-                  {resumoGraficos.diasLista.map(({ dia, total }) => {
-                    const altura = Math.max(Math.round((total / resumoGraficos.maxDia) * 100), total > 0 ? 8 : 0);
-                    return (
-                      <div key={dia} className="erp-col-item">
-                        <span className="erp-col-value">{formatarMoeda(total)}</span>
-                        <div className="erp-col-track">
-                          <div className="erp-col-fill" style={{ height: `${altura}%` }} />
-                        </div>
-                        <span className="erp-col-label">{dia}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
-            <div className="erp-header">
-              <h2 className="erp-title">Histórico de Vendas</h2>
-              <button
-                type="button"
-                className="erp-btn-print"
-                onClick={() => window.print()}
-              >
-                Imprimir Relatório
-              </button>
-            </div>
-
-            {erro ? (
-              <p className="erp-error">{erro}</p>
-            ) : (
-              <div className="erp-table-wrap">
-                <table className="erp-table">
-                  <thead>
-                    <tr>
-                      <th className="erp-th">Data e Hora</th>
-                      <th className="erp-th">Método</th>
-                      <th className="erp-th">Qtd</th>
-                      <th className="erp-th">Valor Total</th>
-                      <th className="erp-th">Operador</th>
-                      <th className="erp-th">Detalhes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vendas.length > 0 ? (
-                      vendas.map((venda) => {
-                        const metodoStyle = getStyleMetodo(venda.metodo);
-                        return (
-                          <tr key={venda.id}>
-                            <td className="erp-td">{formatarData(venda.data_venda)}</td>
-                            <td className="erp-td">
-                              <span
-                                className="erp-badge"
-                                style={{ backgroundColor: metodoStyle.bg, color: metodoStyle.color }}
-                              >
-                                {venda.metodo}
-                              </span>
-                            </td>
-                            <td className="erp-td">{venda.quantidade_vendida} un</td>
-                            <td className="erp-td"><strong>R$ {formatarMoeda(venda.valor_recebido)}</strong></td>
-                            <td className="erp-td">{venda.operador}</td>
-                            <td className="erp-td">
-                              <button
-                                type="button"
-                                className="erp-btn-details"
-                                onClick={() => abrirModalDetalhes(venda)}
-                              >
-                                Detalhes
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    ) : (
-                      <tr>
-                        <td colSpan="6" className="erp-empty">
-                          Nenhuma venda registrada até o momento.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
         </div>
-      </main>
+
+        <div className="erp-card">
+          <div className="erp-header">
+            <h2 className="erp-title">Histórico de Vendas</h2>
+            <button
+              type="button"
+              className="erp-btn-print"
+              onClick={() => window.print()}
+            >
+              Imprimir Relatório
+            </button>
+          </div>
+
+          {erro ? (
+            <p className="erp-error">{erro}</p>
+          ) : (
+            <div className="erp-table-wrap">
+              <table className="erp-table">
+                <thead>
+                  <tr>
+                    <th className="erp-th">Data e Hora</th>
+                    <th className="erp-th">Método</th>
+                    <th className="erp-th">Qtd</th>
+                    <th className="erp-th">Valor Total</th>
+                    <th className="erp-th">Operador</th>
+                    <th className="erp-th">Detalhes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vendas.length > 0 ? (
+                    vendas.map((venda) => {
+                      const metodoStyle = getStyleMetodo(venda.metodo);
+                      return (
+                        <tr key={venda.id}>
+                          <td className="erp-td">{formatarData(venda.data_venda)}</td>
+                          <td className="erp-td">
+                            <span
+                              className="erp-badge"
+                              style={{ backgroundColor: metodoStyle.bg, color: metodoStyle.color }}
+                            >
+                              {venda.metodo}
+                            </span>
+                          </td>
+                          <td className="erp-td">{venda.quantidade_vendida} un</td>
+                          <td className="erp-td">
+                            <strong>R$ {formatarMoeda(venda.valor_recebido)}</strong>
+                          </td>
+                          <td className="erp-td">{venda.operador}</td>
+                          <td className="erp-td">
+                            <button
+                              type="button"
+                              className="erp-btn-details"
+                              onClick={() => abrirModalDetalhes(venda)}
+                            >
+                              Detalhes
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan="6" className="erp-empty">
+                        Nenhuma venda registrada até o momento.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
 
       {vendaSelecionada && (
         <div className="erp-overlay" onClick={() => setVendaSelecionada(null)}>

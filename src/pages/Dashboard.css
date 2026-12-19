@@ -227,6 +227,33 @@
   margin-top: 6px;
 }
 
+.erp-summary-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background-color: #0f172a;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-summary-label {
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.erp-summary-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
 /* Modal */
 .erp-overlay {
   position: fixed;
