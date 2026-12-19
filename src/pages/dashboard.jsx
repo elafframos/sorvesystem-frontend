@@ -1,43 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-
-const styles = {
-  container: { padding: '30px', maxWidth: '1100px', margin: '0 auto', fontFamily: 'Segoe UI, sans-serif' },
-  card: { background: 'white', padding: '25px', borderRadius: '16px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' },
-  table: { width: '100%', borderCollapse: 'separate', borderSpacing: '0 10px' },
-  th: { padding: '15px', textAlign: 'left', color: '#636e72', borderBottom: '2px solid #f1f3f5' },
-  td: { padding: '15px', backgroundColor: '#fff', borderBottom: '1px solid #f1f3f5' },
-  badge: { padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 'bold' },
-  btnDetalhes: {
-    backgroundColor: '#0984e3',
-    color: 'white',
-    border: 'none',
-    padding: '7px 14px',
-    borderRadius: '8px',
-    cursor: 'pointer',
-    fontWeight: '600',
-  },
-  overlay: {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1000,
-    padding: '16px',
-  },
-  modal: {
-    backgroundColor: 'white',
-    color: '#2d3436',
-    padding: '24px',
-    borderRadius: '16px',
-    width: '100%',
-    maxWidth: '440px',
-    boxShadow: '0 12px 32px rgba(0,0,0,0.2)',
-  },
-};
+import './Dashboard.css';
 
 function Dashboard() {
   const [vendas, setVendas] = useState([]);
@@ -116,14 +80,12 @@ function Dashboard() {
               metodo: metodoAtual,
               operador: operadorAtual,
               quantidade_vendida: 0,
-              // Guarda o valor recebido da venda (sem somar repetido por cada item do carrinho)
               valor_recebido: valorRecebidoVenda,
               valor_total_venda: totalProdutosVenda,
               troco: trocoVenda,
               itens: [],
             };
           } else {
-            // Garante o maior valor caso algum registro venha zerado
             acc[chaveVenda].valor_recebido = Math.max(acc[chaveVenda].valor_recebido, valorRecebidoVenda);
             acc[chaveVenda].troco = Math.max(acc[chaveVenda].troco, trocoVenda);
             acc[chaveVenda].valor_total_venda = Math.max(
@@ -155,10 +117,14 @@ function Dashboard() {
           const totalQtdVenda = acc[chaveVenda].quantidade_vendida || 1;
           const valorUnitarioFallback = acc[chaveVenda].valor_total_venda / totalQtdVenda;
 
-          acc[chaveVenda].itens = acc[chaveVenda].itens.map((prod) => ({
-            ...prod,
-            preco: precoUnitItem > 0 ? precoUnitItem : (prod.preco ?? valorUnitarioFallback),
-          }));
+          acc[chaveVenda].itens = acc[chaveVenda].itens.map((prod) => {
+            const precoUnit = precoUnitItem > 0 ? precoUnitItem : (prod.preco ?? valorUnitarioFallback);
+            return {
+              ...prod,
+              preco: precoUnit,
+              subtotal: precoUnit * prod.qtd,
+            };
+          });
 
           return acc;
         }, {});
@@ -177,7 +143,6 @@ function Dashboard() {
 
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
 
-    // Gera chave de 44 dígitos e protocolo 
     const chaveRaw = Array.from({ length: 44 }, () => Math.floor(Math.random() * 10)).join('');
     const chaveFormatada = chaveRaw.match(/.{1,4}/g).join(' ');
     const anoAtual = new Date().getFullYear();
@@ -240,7 +205,7 @@ function Dashboard() {
       },
     });
 
-    // 4. Destinatário / Cliente (AQUI ENTRAM O NOME E CPF DIGITADOS NO MODAL)
+    // 4. Destinatário / Cliente
     autoTable(doc, {
       startY: doc.lastAutoTable.finalY + 8,
       theme: 'grid',
@@ -262,14 +227,14 @@ function Dashboard() {
       },
     });
 
-    // 5. Tabela de picolés vendidos (usando venda.itens que já agrupou no reduce)
+    // 5. Tabela de picolés vendidos
     const itensVenda = venda.itens || [];
     let subtotalGeral = 0;
 
     const linhasProdutos = itensVenda.map((item) => {
       const qtd = Number(item.qtd || 1);
-      const subtotalItem = Number(item.subtotal || 0);
-      const precoUnit = item.preco != null ? Number(item.preco) : subtotalItem / (qtd || 1);
+      const precoUnit = Number(item.preco || 0);
+      const subtotalItem = item.subtotal != null ? Number(item.subtotal) : precoUnit * qtd;
       subtotalGeral += subtotalItem;
 
       return [
@@ -280,8 +245,8 @@ function Dashboard() {
       ];
     });
 
-    if (subtotalGeral === 0 && venda.valor_recebido) {
-      subtotalGeral = Number(venda.valor_recebido);
+    if (subtotalGeral === 0 && venda.valor_total_venda) {
+      subtotalGeral = Number(venda.valor_total_venda);
     }
 
     autoTable(doc, {
@@ -355,141 +320,211 @@ function Dashboard() {
     doc.save(`comprovante_venda_${venda.id}${sufixoCliente}.pdf`);
   };
 
-  return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <h2 style={{ margin: 0 }}>📊 Histórico de Vendas</h2>
-          <button
-            onClick={() => window.print()}
-            style={{ backgroundColor: '#6c5ce7', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '8px', cursor: 'pointer' }}
-          >
-            Imprimir Relatório
-          </button>
-        </div>
 
-        {erro ? (
-          <p style={{ color: '#ff7675' }}>{erro}</p>
-        ) : (
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                <th style={styles.th}>Data e Hora</th>
-                <th style={styles.th}>Método</th>
-                <th style={styles.th}>Qtd</th>
-                <th style={styles.th}>Valor Total</th>
-                <th style={styles.th}>Operador</th>
-                <th style={styles.th}>Detalhes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {vendas.length > 0 ? (
-                vendas.map((venda) => {
-                  const style = getStyleMetodo(venda.metodo);
+  const resumoGraficos = useMemo(() => {
+  const porMetodo = { PIX: 0, DIN: 0, DEB: 0, CRE: 0 };
+  const porDiaMap = {};
+
+  vendas.forEach((venda) => {
+    const valor = Number(venda.valor_total_venda ?? venda.valor_recebido ?? 0);
+    const metodo = venda.metodo || 'OUTROS';
+    porMetodo[metodo] = (porMetodo[metodo] || 0) + valor;
+
+    const dataObj = venda.data_venda ? new Date(venda.data_venda) : null;
+    if (dataObj && !Number.isNaN(dataObj.getTime())) {
+      const chaveDia = dataObj.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+      });
+      porDiaMap[chaveDia] = (porDiaMap[chaveDia] || 0) + valor;
+    }
+  });
+
+  const metodoLista = Object.entries(porMetodo).map(([metodo, total]) => ({
+    metodo,
+    total,
+  }));
+
+  const maxMetodo = Math.max(...metodoLista.map((m) => m.total), 1);
+
+  const diasLista = Object.entries(porDiaMap)
+    .reverse()
+    .slice(-7)
+    .map(([dia, total]) => ({ dia, total }));
+
+  const maxDia = Math.max(...diasLista.map((d) => d.total), 1);
+
+  return { metodoLista, maxMetodo, diasLista, maxDia };
+}, [vendas]);
+
+
+  return (
+    <div className="erp-shell">
+      <main className="erp-main">
+        <div className="erp-container">
+          <div className="erp-card">
+            <h3>Vendas</h3> <br />
+            <div className="erp-charts-grid">
+              <div className="erp-chart-box">
+                <div className="erp-chart-title">Faturamento por Método</div>
+                {resumoGraficos.metodoLista.map(({ metodo, total }) => {
+                  const largura = Math.round((total / resumoGraficos.maxMetodo) * 100);
                   return (
-                    <tr key={venda.id}>
-                      <td style={styles.td}>{formatarData(venda.data_venda)}</td>
-                      <td style={styles.td}>
-                        <span style={{ ...styles.badge, backgroundColor: style.bg, color: style.color }}>
-                          {venda.metodo}
-                        </span>
-                      </td>
-                      <td style={styles.td}>{venda.quantidade_vendida} un</td>
-                      <td style={styles.td}><strong>R$ {formatarMoeda(venda.valor_recebido)}</strong></td>
-                      <td style={styles.td}>{venda.operador}</td>
-                      <td style={styles.td}>
-                        <button
-                          style={styles.btnDetalhes}
-                          onClick={() => setVendaSelecionada(venda)}
-                        >
-                          Detalhes
-                        </button>
-                      </td>
-                    </tr>
+                    <div key={metodo} className="erp-bar-row">
+                      <span className="erp-bar-label">{metodo}</span>
+                      <div className="erp-bar-track">
+                        <div className="erp-bar-fill" style={{ width: `${largura}%` }} />
+                      </div>
+                      <span className="erp-bar-value">R$ {formatarMoeda(total)}</span>
+                    </div>
                   );
-                })
-              ) : (
-                <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: '#b2bec3' }}>
-                    Nenhuma venda registrada até o momento.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        )}
-      </div>
+                })}
+              </div>
+
+              <div className="erp-chart-box">
+                <div className="erp-chart-title">Últimos Dias (R$)</div>
+                <div className="erp-columns">
+                  {resumoGraficos.diasLista.map(({ dia, total }) => {
+                    const altura = Math.max(Math.round((total / resumoGraficos.maxDia) * 100), total > 0 ? 8 : 0);
+                    return (
+                      <div key={dia} className="erp-col-item">
+                        <span className="erp-col-value">{formatarMoeda(total)}</span>
+                        <div className="erp-col-track">
+                          <div className="erp-col-fill" style={{ height: `${altura}%` }} />
+                        </div>
+                        <span className="erp-col-label">{dia}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="erp-header">
+              <h2 className="erp-title">Histórico de Vendas</h2>
+              <button
+                type="button"
+                className="erp-btn-print"
+                onClick={() => window.print()}
+              >
+                Imprimir Relatório
+              </button>
+            </div>
+
+            {erro ? (
+              <p className="erp-error">{erro}</p>
+            ) : (
+              <div className="erp-table-wrap">
+                <table className="erp-table">
+                  <thead>
+                    <tr>
+                      <th className="erp-th">Data e Hora</th>
+                      <th className="erp-th">Método</th>
+                      <th className="erp-th">Qtd</th>
+                      <th className="erp-th">Valor Total</th>
+                      <th className="erp-th">Operador</th>
+                      <th className="erp-th">Detalhes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vendas.length > 0 ? (
+                      vendas.map((venda) => {
+                        const metodoStyle = getStyleMetodo(venda.metodo);
+                        return (
+                          <tr key={venda.id}>
+                            <td className="erp-td">{formatarData(venda.data_venda)}</td>
+                            <td className="erp-td">
+                              <span
+                                className="erp-badge"
+                                style={{ backgroundColor: metodoStyle.bg, color: metodoStyle.color }}
+                              >
+                                {venda.metodo}
+                              </span>
+                            </td>
+                            <td className="erp-td">{venda.quantidade_vendida} un</td>
+                            <td className="erp-td"><strong>R$ {formatarMoeda(venda.valor_recebido)}</strong></td>
+                            <td className="erp-td">{venda.operador}</td>
+                            <td className="erp-td">
+                              <button
+                                type="button"
+                                className="erp-btn-details"
+                                onClick={() => abrirModalDetalhes(venda)}
+                              >
+                                Detalhes
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan="6" className="erp-empty">
+                          Nenhuma venda registrada até o momento.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
 
       {vendaSelecionada && (
-        <div style={styles.overlay} onClick={() => setVendaSelecionada(null)}>
-          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h3 style={{ margin: 0 }}>🧾 Detalhes da Venda</h3>
+        <div className="erp-overlay" onClick={() => setVendaSelecionada(null)}>
+          <div className="erp-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="erp-modal-header">
+              <h3 className="erp-modal-title">Detalhes da Venda</h3>
               <button
+                type="button"
                 onClick={() => setVendaSelecionada(null)}
-                style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#636e72' }}
+                className="erp-modal-close"
               >
                 ✕
               </button>
             </div>
 
-            <p style={{ margin: '6px 0' }}><strong>Data e Hora:</strong> {formatarData(vendaSelecionada.data_venda)}</p>
-            <p style={{ margin: '6px 0' }}><strong>Operador:</strong> {vendaSelecionada.operador || '-'}</p>
-            <p style={{ margin: '6px 0 14px' }}><strong>Método:</strong> {vendaSelecionada.metodo || '-'}</p>
+            <p className="erp-modal-line"><strong>Data e Hora:</strong> {formatarData(vendaSelecionada.data_venda)}</p>
+            <p className="erp-modal-line"><strong>Operador:</strong> {vendaSelecionada.operador || '-'}</p>
+            <p className="erp-modal-line"><strong>Método:</strong> {vendaSelecionada.metodo || '-'}</p>
 
-            <div style={{ borderTop: '1px solid #eceff1', paddingTop: '12px', marginBottom: '14px' }}>
+            <div className="erp-modal-section">
               <strong>Picolés vendidos ({vendaSelecionada.quantidade_vendida} un):</strong>
-              <ul style={{ margin: '8px 0 0', paddingLeft: '20px' }}>
+              <ul className="erp-modal-list">
                 {(vendaSelecionada.itens || []).map((item, idx) => (
-                  <li key={idx} style={{ marginBottom: '6px' }}>
+                  <li key={idx} className="erp-modal-list-item">
                     <strong>{item.qtd}x</strong> {item.nome} — R$ {formatarMoeda(item.preco)}
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div style={{ borderTop: '1px solid #eceff1', paddingTop: '12px', display: 'flex', justifyContent: 'space-between' }}>
+            <div className="erp-modal-totals">
               <span><strong>Total:</strong> R$ {formatarMoeda(vendaSelecionada.valor_recebido)}</span>
               <span><strong>Troco:</strong> R$ {formatarMoeda(vendaSelecionada.troco)}</span>
             </div>
 
-            <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #eceff1' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+            <div className="erp-modal-form-box">
+              <div className="erp-modal-grid">
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', marginBottom: '4px' }}>
-                    Nome do Cliente
-                  </label>
+                  <label className="erp-modal-label">Nome do Cliente</label>
                   <input
                     type="text"
                     value={nomeCliente}
                     onChange={(e) => setNomeCliente(e.target.value)}
                     placeholder="Digite o nome..."
-                    style={{
-                      width: '100%',
-                      padding: '8px',
-                      borderRadius: '8px',
-                      border: '1px solid #dfe6e9',
-                      boxSizing: 'border-box',
-                    }}
+                    className="erp-modal-input"
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', marginBottom: '4px' }}>
-                    CPF
-                  </label>
+                  <label className="erp-modal-label">CPF</label>
                   <input
                     type="text"
                     value={cpfCliente}
                     onChange={(e) => setCpfCliente(e.target.value)}
                     placeholder="000.000.000-00"
-                    style={{
-                      width: '100%',
-                      padding: '8px',
-                      borderRadius: '8px',
-                      border: '1px solid #dfe6e9',
-                      boxSizing: 'border-box',
-                    }}
+                    className="erp-modal-input"
                   />
                 </div>
               </div>
@@ -497,23 +532,14 @@ function Dashboard() {
               <button
                 type="button"
                 onClick={() => gerarPdfDanfe(vendaSelecionada, nomeCliente, cpfCliente)}
-                style={{
-                  width: '100%',
-                  backgroundColor: '#00b894',
-                  color: 'white',
-                  border: 'none',
-                  padding: '10px 14px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontWeight: '600',
-                }}
+                className="erp-btn-pdf"
               >
-                📄 Gerar Comprovante (PDF)
+                Gerar Comprovante (PDF)
               </button>
             </div>
           </div>
         </div>
-                  )}
+      )}
     </div>
   );
 }

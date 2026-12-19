@@ -1,86 +1,150 @@
-import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Vendas from './pages/vendas';
 import Produtos from './pages/produtos';
 import Dashboard from './pages/dashboard';
+import './App.css';
+
+const ROTAS_ATIVAS = [
+  { to: '/', label: 'Vendas (PDV)' },
+  { to: '/produtos', label: 'Estoque' },
+  { to: '/dashboard', label: 'Relatórios' },
+];
+
+const FUNCOES_EM_BREVE = [
+  'Sabores e Preços',
+  'Fechamento de Caixa',
+  'Clientes / CPF',
+  'Operadores',
+  'Configurações',
+];
+
+function LayoutComSidebar({ autenticado, aoSair, children }) {
+  const { pathname } = useLocation();
+
+  if (!autenticado) {
+    return <div className="app-content-unauth">{children}</div>;
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="app-sidebar">
+        <div>
+          <div className="app-brand">SorveSystem ERP</div>
+
+          <div className="app-nav-label">Principal</div>
+          {ROTAS_ATIVAS.map((rota) => {
+            const isActive = pathname === rota.to;
+            return (
+              <Link
+                key={rota.to}
+                to={rota.to}
+                className={`app-nav-link ${isActive ? 'active' : ''}`}
+              >
+                <span>{rota.label}</span>
+              </Link>
+            );
+          })}
+
+          <div className="app-nav-label" style={{ marginTop: '18px' }}>
+            Módulos
+          </div>
+          {FUNCOES_EM_BREVE.map((nome) => (
+            <button
+              key={nome}
+              type="button"
+              disabled
+              className="app-nav-item-disabled"
+            >
+              <span>{nome}</span>
+              <span className="app-badge-soon">Em breve</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="app-sidebar-footer">
+          <button
+            type="button"
+            onClick={aoSair}
+            className="app-btn-logout"
+          >
+            Sair
+          </button>
+        </div>
+      </aside>
+
+      <main className="app-content">{children}</main>
+    </div>
+  );
+}
 
 function App() {
   const [listaProdutos, setListaProdutos] = useState([]);
   const [autenticado, setAutenticado] = useState(!!localStorage.getItem('operador'));
 
   const carregarDados = () => {
+    const token = localStorage.getItem('token');
 
-  const token = localStorage.getItem('token'); 
-  
-  if (!token) return; 
-  fetch(`${import.meta.env.VITE_API_URL}/api/produtos/`, { 
-    method: 'GET',
-    headers: {
-      'Authorization': `Token ${token}`, 
-      'Content-Type': 'application/json'
-    }
-  })
-  .then(res => {
-    if (res.ok) return res.json();
-    // Se o token expirou ou é inválido, desloga o usuário
-    if (res.status === 401 || res.status === 403) {
-      localStorage.clear();
-      setAutenticado(false);
-    }
-    throw new Error("Erro na requisição");
-  })
-  .then(data => setListaProdutos(data.results || data))
-  .catch(err => console.warn("Aguardando login ou erro de conexão..."));
-};
+    if (!token) return;
+    fetch(`${import.meta.env.VITE_API_URL}/api/produtos/`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Token ${token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+      .then((res) => {
+        if (res.ok) return res.json();
+        if (res.status === 401 || res.status === 403) {
+          localStorage.clear();
+          setAutenticado(false);
+        }
+        throw new Error('Erro na requisição');
+      })
+      .then((data) => setListaProdutos(data.results || data))
+      .catch(() => console.warn('Aguardando login ou erro de conexão...'));
+  };
 
-useEffect(() => {
-  if (autenticado) {
-    carregarDados();
-  }
-}, [autenticado]);
+  useEffect(() => {
+    if (autenticado) {
+      carregarDados();
+    }
+  }, [autenticado]);
+
+  const handleSair = () => {
+    localStorage.clear();
+    setAutenticado(false);
+    window.location.href = '/';
+  };
 
   return (
     <Router>
-      {autenticado && (
-        <nav style={{ 
-          padding: '15px', 
-          backgroundColor: '#fff', 
-          borderBottom: '1px solid #eee', 
-          display: 'flex', 
-          gap: '30px', 
-          justifyContent: 'center',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.05)'
-        }}>
-          <Link to="/" style={{ textDecoration: 'none', color: '#6c5ce7', fontWeight: 'bold' }}>🛒 VENDAS</Link>
-          <Link to="/produtos" style={{ textDecoration: 'none', color: '#6c5ce7', fontWeight: 'bold' }}>📦 ESTOQUE</Link>
-          <Link to="/dashboard" style={{ textDecoration: 'none', color: '#6c5ce7', fontWeight: 'bold' }}>📊 RELATÓRIOS</Link>
-          <button 
-            onClick={() => { localStorage.clear(); window.location.href = "/"; }}
-            style={{ background: 'none', border: 'none', color: '#ff7675', cursor: 'pointer', fontWeight: 'bold' }}
-          >
-            SAIR
-          </button>
-        </nav>
-      )}
-
-      <Routes>
-        <Route path="/" element={
-          <Vendas 
-            produtos={listaProdutos} 
-            aoVender={carregarDados} 
-            onLoginSuccess={() => setAutenticado(true)} 
+      <LayoutComSidebar autenticado={autenticado} aoSair={handleSair}>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <Vendas
+                produtos={listaProdutos}
+                aoVender={carregarDados}
+                onLoginSuccess={() => setAutenticado(true)}
+              />
+            }
           />
-        } />
-        
-        <Route path="/produtos" element={
-          <Produtos 
-            produtos={listaProdutos} 
-            aoAlterar={carregarDados} 
-          />
-        } />
 
-        <Route path="/dashboard" element={<Dashboard />} />
-      </Routes>
+          <Route
+            path="/produtos"
+            element={
+              <Produtos
+                produtos={listaProdutos}
+                aoAlterar={carregarDados}
+              />
+            }
+          />
+
+          <Route path="/dashboard" element={<Dashboard />} />
+        </Routes>
+      </LayoutComSidebar>
     </Router>
   );
 }

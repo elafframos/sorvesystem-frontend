@@ -1,38 +1,32 @@
 import { useState } from 'react';
+import './Produtos.css';
 
-function getCookie(name) {
-  let cookieValue = null;
-  if (document.cookie && document.cookie !== '') {
-    const cookies = document.cookie.split(';');
-    for (let i = 0; i < cookies.length; i++) {
-      const cookie = cookies[i].trim();
-      if (cookie.substring(0, name.length + 1) === (name + '=')) {
-        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-        break;
-      }
-    }
-  }
-  return cookieValue;
-}
-
-const styles = {
-  container: { padding: '30px', maxWidth: '1000px', margin: '0 auto', fontFamily: 'Segoe UI' },
-  card: { background: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.1)', marginBottom: '20px' },
-  input: { padding: '10px', borderRadius: '8px', border: '1px solid #ddd', marginRight: '10px', marginBottom: '10px' },
-  btn: { padding: '10px 20px', borderRadius: '8px', border: 'none', color: 'white', cursor: 'pointer' }
+const FORM_INICIAL = {
+  nome: '',
+  codigo: '',
+  preco: 0,
+  quantidade: 0,
 };
 
 function Produtos({ produtos = [], aoAlterar }) {
-  const [form, setForm] = useState({ nome: '', codigo: '', preco: 0, quantidade: 0 });
+  const [form, setForm] = useState(FORM_INICIAL);
   const [editandoId, setEditandoId] = useState(null);
+
+  const formatarMoeda = (valor) => {
+    return Number(valor || 0).toFixed(2).replace('.', ',');
+  };
+
+  const cancelarEdicao = () => {
+    setEditandoId(null);
+    setForm(FORM_INICIAL);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     const token = localStorage.getItem('token');
-    
-    // 1. Verificamos se é POST (novo) ou PUT (editar)
+
     const metodo = editandoId ? 'PUT' : 'POST';
-    const url = editandoId 
+    const url = editandoId
       ? `${import.meta.env.VITE_API_URL}/api/produtos/${editandoId}/`
       : `${import.meta.env.VITE_API_URL}/api/produtos/`;
 
@@ -40,71 +34,198 @@ function Produtos({ produtos = [], aoAlterar }) {
       method: metodo,
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Token ${token}` // Autenticação por Token
+        'Authorization': `Token ${token}`,
       },
-      body: JSON.stringify(form) // Use 'form', que é o seu estado!
+      body: JSON.stringify(form),
     })
-    .then(res => {
-      if (res.ok) {
-        alert("Sucesso!");
-        setForm({ nome: '', codigo: '', preco: 0, quantidade: 0 });
-        setEditandoId(null);
-        if (aoAlterar) aoAlterar();
-      } else {
-        alert("Erro ao salvar. Verifique os dados.");
-      }
-    });
+      .then((res) => {
+        if (res.ok) {
+          alert('Sucesso!');
+          setForm(FORM_INICIAL);
+          setEditandoId(null);
+          if (aoAlterar) aoAlterar();
+        } else {
+          alert('Erro ao salvar. Verifique os dados.');
+        }
+      })
+      .catch(() => {
+        alert('Erro de conexão ao salvar produto.');
+      });
   };
 
   const deletarProduto = (id) => {
-    if (!window.confirm("Deseja excluir?")) return;
+    if (!window.confirm('Deseja excluir?')) return;
     const token = localStorage.getItem('token');
 
     fetch(`${import.meta.env.VITE_API_URL}/api/produtos/${id}/`, {
       method: 'DELETE',
-      headers: { 
-        'Authorization': `Token ${token}` // Adicionado Token aqui também
-      }
-    }).then(() => aoAlterar());
+      headers: {
+        'Authorization': `Token ${token}`,
+      },
+    })
+      .then((res) => {
+        if (res.ok && aoAlterar) {
+          aoAlterar();
+        }
+      });
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <h3>{editandoId ? "Editar Picolé" : "Novo Produto"}</h3> <br />
-        <form onSubmit={handleSubmit}>
-          <input placeholder="Cód" value={form.codigo} onChange={e => setForm({...form, codigo: e.target.value})} style={styles.input} />
-          <input placeholder="Sabor" value={form.nome} onChange={e => setForm({...form, nome: e.target.value})} style={styles.input} />
-          <input type="number" step="0.01" value={form.preco} onChange={e => setForm({...form, preco: Number(e.target.value)})} style={styles.input} />
-          <input type="number" value={form.quantidade} onChange={e => setForm({...form, quantidade: Number(e.target.value)})} style={styles.input} />
-          <button type="submit" style={{ ...styles.btn, backgroundColor: '#6c5ce7' }}>
-            {editandoId ? "Atualizar" : "Cadastrar"}
-          </button>
-          {editandoId && <button onClick={() => setEditandoId(null)} style={{...styles.btn, backgroundColor: 'gray', marginLeft: '5px'}}>Cancelar</button>}
-        </form>
-      </div>
+    <div className="est-page">
+      <div className="est-container">
+        <div className="est-card">
+          <div className="est-header">
+            <div>
+              <h3 className="est-title">
+                {editandoId ? 'Editar Produto / Picolé' : 'Novo Produto'}
+              </h3>
+              <p className="est-subtitle">
+                Gerencie códigos, sabores, preços unitários e quantidades em estoque.
+              </p>
+            </div>
+          </div>
 
-      <h3>Produtos</h3>
-      <div style={styles.card}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr style={{ textAlign: 'left', color: '#667' }}><th>Cód</th><th>Sabor</th><th>Preço</th><th>Estoque</th><th>Ações</th></tr></thead>
-          <tbody>
-            {produtos.map(p => (
-              <tr key={p.id} style={{ borderBottom: '1px solid #eee' }}>
-                <td style={{ padding: '10px' }}>{p.codigo}</td>
-                <td><strong>{p.nome}</strong></td>
-                <td>R${p.preco}</td>
-                <td>{p.quantidade} un</td>
-                <td>
-                  <button onClick={() => {setForm(p); setEditandoId(p.id)}} style={{ color: '#6c5ce7', background: 'none', border: 'none', cursor: 'pointer' }}>Editar</button>
-                  <button onClick={() => deletarProduto(p.id)} style={{ color: 'red', background: 'none', border: 'none', cursor: 'pointer', marginLeft: '10px' }}>Excluir</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <form onSubmit={handleSubmit} className="est-form-grid">
+            <div className="est-field">
+              <label className="est-label">Código</label>
+              <input
+                placeholder="Ex.: PIC-01"
+                value={form.codigo}
+                onChange={(e) => setForm({ ...form, codigo: e.target.value })}
+                className="est-input"
+                required
+              />
+            </div>
+
+            <div className="est-field">
+              <label className="est-label">Sabor / Descrição</label>
+              <input
+                placeholder="Ex.: Morango"
+                value={form.nome}
+                onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                className="est-input"
+                required
+              />
+            </div>
+
+            <div className="est-field">
+              <label className="est-label">Preço (R$)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={form.preco}
+                onChange={(e) => setForm({ ...form, preco: Number(e.target.value) })}
+                className="est-input"
+                required
+              />
+            </div>
+
+            <div className="est-field">
+              <label className="est-label">Estoque (un)</label>
+              <input
+                type="number"
+                min="0"
+                value={form.quantidade}
+                onChange={(e) => setForm({ ...form, quantidade: Number(e.target.value) })}
+                className="est-input"
+                required
+              />
+            </div>
+
+            <div className="est-actions">
+              <button type="submit" className="est-btn-primary">
+                {editandoId ? 'Atualizar' : 'Cadastrar'}
+              </button>
+              {editandoId && (
+                <button
+                  type="button"
+                  onClick={cancelarEdicao}
+                  className="est-btn-cancel"
+                >
+                  Cancelar
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
+
+        <div className="est-card">
+          <div className="est-header">
+            <div>
+              <h3 className="est-title">Produtos em Estoque</h3>
+              <p className="est-subtitle">
+                {produtos.length} {produtos.length === 1 ? 'item cadastrado' : 'itens cadastrados'}
+              </p>
+            </div>
+          </div>
+
+          <div className="est-table-wrap">
+            <table className="est-table">
+              <thead>
+                <tr>
+                  <th className="est-th">Cód</th>
+                  <th className="est-th">Sabor</th>
+                  <th className="est-th">Preço</th>
+                  <th className="est-th">Estoque</th>
+                  <th className="est-th">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {produtos.length > 0 ? (
+                  produtos.map((p) => {
+                    const estoqueBaixo = Number(p.quantidade || 0) <= 10;
+                    return (
+                      <tr key={p.id}>
+                        <td className="est-td">{p.codigo}</td>
+                        <td className="est-td"><strong>{p.nome}</strong></td>
+                        <td className="est-td">R$ {formatarMoeda(p.preco)}</td>
+                        <td className="est-td">
+                          <span className={estoqueBaixo ? 'est-stock-low' : 'est-stock-ok'}>
+                            {p.quantidade} un
+                          </span>
+                        </td>
+                        <td className="est-td">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForm({
+                                nome: p.nome ?? '',
+                                codigo: p.codigo ?? '',
+                                preco: Number(p.preco ?? 0),
+                                quantidade: Number(p.quantidade ?? 0),
+                              });
+                              setEditandoId(p.id);
+                            }}
+                            className="est-link-edit"
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deletarProduto(p.id)}
+                            className="est-link-delete"
+                          >
+                            Excluir
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan="5" className="est-empty">
+                      Nenhum produto cadastrado no estoque.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
+
 export default Produtos;
