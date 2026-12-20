@@ -1,8 +1,8 @@
 import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import Vendas from './pages/vendas';
-import Produtos from './pages/produtos';
-import Dashboard from './pages/dashboard';
+import Vendas from './features/vendas/vendas';
+import Produtos from './features/produtos/produtos';
+import Dashboard from './features/dashboard/dashboard';
 import './App.css';
 
 const ROTAS_ATIVAS = [
