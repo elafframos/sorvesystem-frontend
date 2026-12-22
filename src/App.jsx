@@ -1,8 +1,9 @@
 import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Vendas from './features/vendas/vendas';
 import Produtos from './features/produtos/produtos';
 import Dashboard from './features/dashboard/dashboard';
+import { lerIsStaffStorage } from './services/api'; 
 import './App.css';
 
 const ROTAS_ATIVAS = [
@@ -81,39 +82,58 @@ function LayoutComSidebar({ autenticado, aoSair, children }) {
 function App() {
   const [listaProdutos, setListaProdutos] = useState([]);
   const [autenticado, setAutenticado] = useState(!!localStorage.getItem('operador'));
+  const [isAdmin, setIsAdmin] = useState(() => lerIsStaffStorage());
 
-  const carregarDados = () => {
+  const carregarDados = useCallback(() => {
+    const baseUrl = import.meta.env.VITE_API_URL || '';
     const token = localStorage.getItem('token');
+    const headers = { 'Content-Type': 'application/json' };
+    if (token && token !== 'undefined') {
+      headers.Authorization = `Token ${token}`;
+    }
 
-    if (!token) return;
-    fetch(`${import.meta.env.VITE_API_URL}/api/produtos/`, {
+    fetch(`${baseUrl}/api/produtos/`, {
       method: 'GET',
-      headers: {
-        'Authorization': `Token ${token}`,
-        'Content-Type': 'application/json',
-      },
+      headers,
+      credentials: 'include',
     })
       .then((res) => {
         if (res.ok) return res.json();
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
           localStorage.clear();
           setAutenticado(false);
+          setIsAdmin(false);
+        } else if (res.status === 403) {
+          setIsAdmin(false);
         }
-        throw new Error('Erro na requisição');
+        throw new Error(`Erro na requisição: HTTP ${res.status}`);
       })
-      .then((data) => setListaProdutos(data.results || data))
+      .then((data) => {
+        setListaProdutos(Array.isArray(data) ? data : (data.results || []));
+      })
       .catch(() => console.warn('Aguardando login ou erro de conexão...'));
-  };
+  }, []);
 
   useEffect(() => {
     if (autenticado) {
+      setIsAdmin(lerIsStaffStorage());
       carregarDados();
+    } else {
+      setIsAdmin(false);
     }
-  }, [autenticado]);
+  }, [autenticado, carregarDados]);
+
+  const handleLoginSuccess = () => {
+    const staffSalvo = localStorage.getItem('is_staff') === 'true';
+    console.log('3) APP handleLoginSuccess -> isAdmin:', staffSalvo);
+    setAutenticado(true);
+    setIsAdmin(staffSalvo);
+  };
 
   const handleSair = () => {
     localStorage.clear();
     setAutenticado(false);
+    setIsAdmin(false);
     window.location.href = '/';
   };
 
@@ -127,7 +147,7 @@ function App() {
               <Vendas
                 produtos={listaProdutos}
                 aoVender={carregarDados}
-                onLoginSuccess={() => setAutenticado(true)}
+                onLoginSuccess={handleLoginSuccess}
               />
             }
           />
@@ -137,6 +157,7 @@ function App() {
             element={
               <Produtos
                 produtos={listaProdutos}
+                isAdmin={isAdmin}
                 aoAlterar={carregarDados}
               />
             }

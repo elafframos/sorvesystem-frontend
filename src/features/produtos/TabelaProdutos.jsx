@@ -1,6 +1,12 @@
 import { formatarMoeda } from '../../utils/formatters';
 
-export function TabelaProdutos({ produtos = [], onEditar, onExcluir }) {
+export function TabelaProdutos({
+  produtos = [],
+  excluindoId = null,
+  isAdmin = false,
+  onEditar,
+  onExcluir,
+}) {
   return (
     <div className="est-card">
       <div className="est-header">
@@ -20,13 +26,15 @@ export function TabelaProdutos({ produtos = [], onEditar, onExcluir }) {
               <th className="est-th">Sabor</th>
               <th className="est-th">Preço</th>
               <th className="est-th">Estoque</th>
-              <th className="est-th">Ações</th>
+              {isAdmin && <th className="est-th">Ações</th>}
             </tr>
           </thead>
           <tbody>
             {produtos.length > 0 ? (
               produtos.map((p) => {
                 const estoqueBaixo = Number(p.quantidade || 0) <= 10;
+                const excluindoEste = excluindoId === p.id;
+
                 return (
                   <tr key={p.id}>
                     <td className="est-td">{p.codigo}</td>
@@ -37,28 +45,32 @@ export function TabelaProdutos({ produtos = [], onEditar, onExcluir }) {
                         {p.quantidade} un
                       </span>
                     </td>
-                    <td className="est-td">
-                      <button
-                        type="button"
-                        onClick={() => onEditar(p)}
-                        className="est-link-edit"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onExcluir(p.id)}
-                        className="est-link-delete"
-                      >
-                        Excluir
-                      </button>
-                    </td>
+                    {isAdmin && (
+                      <td className="est-td">
+                        <button
+                          type="button"
+                          onClick={() => onEditar(p)}
+                          className="est-link-edit"
+                          disabled={excluindoEste}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onExcluir(p.id)}
+                          className="est-link-delete"
+                          disabled={excluindoEste}
+                        >
+                          {excluindoEste ? 'Excluindo...' : 'Excluir'}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })
             ) : (
               <tr>
-                <td colSpan="5" className="est-empty">
+                <td colSpan={isAdmin ? 5 : 4} className="est-empty">
                   Nenhum produto cadastrado no estoque.
                 </td>
               </tr>

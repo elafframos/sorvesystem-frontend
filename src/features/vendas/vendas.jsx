@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import './vendas.css';
-import { loginOperador, registrarItensVenda } from '../../services/api';
+import { loginOperador, registrarItensVenda, normalizarIsStaff } from '../../services/api';
 import { calcularTotaisTurno, montarResumoFechamento } from './caixaUtils';
 import { LoginCaixa } from './LoginCaixa';
 import { CarrinhoPdv } from './CarrinhoPdv';
 import { ResumoVenda } from './ResumoVenda';
+import { AlertaFeedback } from '@/components/AlertaFeedback';
 
 function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
   const inputCodigoRef = useRef(null);
@@ -19,6 +20,7 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
   const [senhaInput, setSenhaInput] = useState('');
   const [erroLogin, setErroLogin] = useState('');
   const [codigoInput, setCodigoInput] = useState('');
+  const [feedback, setFeedback] = useState(null);
 
   const [vendasDoTurno, setVendasDoTurno] = useState(() => {
     const salvo = localStorage.getItem('vendasDoTurno');
@@ -55,7 +57,10 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
     const produto = produtos.find((p) => String(p.codigo).trim() === codigoLimpo);
 
     if (!produto) {
-      alert(`Picolé com código "${codigoLimpo}" não encontrado!`);
+      setFeedback({
+        tipo: 'erro',
+        texto: `Picolé com código "${codigoLimpo}" não encontrado!`,
+      });
       return;
     }
 
@@ -91,7 +96,10 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
   const { saldoEmEspecie: saldoEmDinheiro } = calcularTotaisTurno(vendasDoTurno, fundoCaixa);
 
   const finalizarVenda = async () => {
-    if (carrinho.length === 0) return alert('Carrinho vazio!');
+    if (carrinho.length === 0) {
+      setFeedback({ tipo: 'erro', texto: 'Carrinho vazio!' });
+      return;
+    }
 
     const itensPayload = carrinho.map((item) => ({
       produto: item.id,
@@ -104,7 +112,10 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
 
     try {
       await registrarItensVenda(itensPayload);
-      alert('Venda finalizada e estoque atualizado.');
+      setFeedback({
+        tipo: 'sucesso',
+        texto: 'Venda finalizada e estoque atualizado.',
+      });
 
       const novaVenda = { metodo: metodoPagamento, total: totalGeral };
       const novaLista = [...vendasDoTurno, novaVenda];
@@ -115,7 +126,10 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
       setValorEntregue(0);
       if (aoVender) aoVender();
     } catch (err) {
-      alert(err.message || 'Erro crítico na venda.');
+      setFeedback({
+        tipo: 'erro',
+        texto: err.message || 'Erro crítico na venda.',
+      });
     }
   };
 
@@ -125,12 +139,25 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
 
     try {
       const data = await loginOperador(operadorAtual, senhaInput);
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('operador', operadorAtual);
+      console.log('1) RESPOSTA /api/login/:', data);
+
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
+      localStorage.setItem('operador', data.username || operadorAtual);
       localStorage.setItem('fundo', String(fundoCaixa));
+      localStorage.setItem('is_staff', String(Boolean(data.is_staff)));
+
+      console.log('2) SALVO NO LOCALSTORAGE:', {
+        operador: localStorage.getItem('operador'),
+        is_staff: localStorage.getItem('is_staff'),
+        token: localStorage.getItem('token'),
+      });
+
       setCaixaAberto(true);
       if (onLoginSuccess) onLoginSuccess();
     } catch (err) {
+      console.error('ERRO NO LOGIN:', err);
       setErroLogin(err.message);
     }
   };
@@ -143,7 +170,11 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
     });
 
     alert(resumo);
-    localStorage.clear();
+    localStorage.removeItem('token');
+    localStorage.removeItem('operador');
+    localStorage.removeItem('fundo');
+    localStorage.removeItem('is_staff');
+    localStorage.removeItem('vendasDoTurno');
     window.location.href = '/';
   };
 
@@ -165,6 +196,7 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
   return (
     <div className="pdv-page">
       <div className="pdv-container">
+        <AlertaFeedback feedback={feedback} onFechar={() => setFeedback(null)} />
         <header className="pdv-header">
           <div>
             <h3 className="pdv-header-title">Frente de Caixa (PDV)</h3>
