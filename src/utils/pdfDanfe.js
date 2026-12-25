@@ -177,8 +177,11 @@ export function gerarPdfDanfe(venda, nomeCliente = '', cpfCliente = '') {
     columnStyles: { 0: { cellWidth: 522 } },
   });
 
-  const sufixoCliente = String(nomeCliente || '').trim()
-    ? `_${String(nomeCliente).trim().toLowerCase().replace(/\s+/g, '_')}`
-    : '';
+  const nomeLimpo = String(nomeCliente || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const sufixoCliente = nomeLimpo ? `_${nomeLimpo}` : '';
   doc.save(`comprovante_venda_${venda.id}${sufixoCliente}.pdf`);
 }

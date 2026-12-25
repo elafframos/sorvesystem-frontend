@@ -6,11 +6,9 @@ function getCookie(name) {
 }
 
 function getHeaders(comJson = true, incluirCsrf = false) {
-  const token = localStorage.getItem('token');
   const headers = {};
 
   if (comJson) headers['Content-Type'] = 'application/json';
-  if (token && token !== 'undefined') headers.Authorization = `Token ${token}`;
   if (incluirCsrf) {
     const csrfToken = getCookie('csrftoken');
     if (csrfToken) headers['X-CSRFToken'] = csrfToken;
@@ -32,6 +30,14 @@ export function lerIsStaffStorage() {
   return normalizarIsStaff(localStorage.getItem('is_staff'));
 }
 
+export function limparSessaoLocal() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('operador');
+  localStorage.removeItem('is_staff');
+  localStorage.removeItem('fundo');
+  localStorage.removeItem('vendasDoTurno');
+}
+
 export function salvarSessaoOperador(dadosLogin = {}) {
   const userObj = dadosLogin.user || dadosLogin;
   const isStaff = normalizarIsStaff(
@@ -43,9 +49,7 @@ export function salvarSessaoOperador(dadosLogin = {}) {
     dadosLogin.username ||
     '';
 
-  if (dadosLogin.token) {
-    localStorage.setItem('token', dadosLogin.token);
-  }
+  localStorage.removeItem('token');
   if (operador) {
     localStorage.setItem('operador', operador);
   }
@@ -59,6 +63,13 @@ async function extrairMensagemErro(res, fallback) {
     return 'Acesso negado: apenas administradores podem alterar o estoque.';
   }
   const data = await res.json().catch(() => null);
+  if (Array.isArray(data) && data.length > 0) {
+    const primeiro = data[0];
+    if (typeof primeiro === 'object' && primeiro !== null) {
+      const firstVal = Object.values(primeiro)[0];
+      if (Array.isArray(firstVal) && firstVal[0]) return String(firstVal[0]);
+    }
+  }
   return data?.detail || data?.erro || fallback;
 }
 
@@ -110,6 +121,9 @@ export async function loginOperador(username, password) {
     credentials: 'include',
     body: JSON.stringify({ username, password }),
   });
+  if (res.status === 429) {
+    throw new Error('Muitas tentativas de login. Aguarde um minuto e tente novamente.');
+  }
   if (!res.ok) throw new Error('Usuário ou senha incorretos.');
 
   const data = await res.json();
@@ -117,25 +131,49 @@ export async function loginOperador(username, password) {
   return data;
 }
 
-export async function registrarItensVenda(itensPayload) {
-  const requisicoes = itensPayload.map((item) =>
-    fetch(`${BASE_URL}/api/vendas/`, {
+export async function logoutOperador() {
+  try {
+    await fetch(`${BASE_URL}/api/logout/`, {
       method: 'POST',
-      headers: getHeaders(true, true),
+      headers: getHeaders(false, true),
       credentials: 'include',
-      body: JSON.stringify(item),
-    })
-  );
+    });
+  } finally {
+    limparSessaoLocal();
+  }
+}
 
-  const respostas = await Promise.all(requisicoes);
-  if (!respostas.every((res) => res.ok)) {
-    const primeiraFalha = respostas.find((res) => !res.ok);
-    const msg = primeiraFalha
-      ? await extrairMensagemErro(
-          primeiraFalha,
-          'Ocorreu um erro ao dar baixa em algum item. Verifique o estoque.'
-        )
-      : 'Ocorreu um erro ao dar baixa em algum item. Verifique o estoque.';
+export async function registrarItensVenda(itensPayload) {
+  const res = await fetch(`${BASE_URL}/api/vendas/`, {
+    method: 'POST',
+    headers: getHeaders(true, true),
+    credentials: 'include',
+    body: JSON.stringify(itensPayload),
+  });
+
+  if (!res.ok) {
+    const msg = await extrairMensagemErro(
+      res,
+      'Ocorreu um erro ao dar baixa em algum item. Verifique o estoque.'
+    );
     throw new Error(msg);
   }
+  return res.json().catch(() => null);
+}
+
+export async function perguntarAssistente(pergunta) {
+  const res = await fetch(`${BASE_URL}/api/assistente/`, {
+    method: 'POST',
+    headers: getHeaders(true, true),
+    credentials: 'include',
+    body: JSON.stringify({ pergunta }),
+  });
+
+  if (res.status === 429) {
+    throw new Error('Muitas perguntas seguidas. Aguarde um momento e tente novamente.');
+  }
+  if (!res.ok) {
+    throw new Error(await extrairMensagemErro(res, 'Não foi possível consultar o assistente.'));
+  }
+  return res.json();
 }

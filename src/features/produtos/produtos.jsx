@@ -23,12 +23,6 @@ function Produtos({ produtos = [], aoAlterar, isAdmin: isAdminProp }) {
       ? isAdminProp
       : localStorage.getItem('is_staff') === 'true';
 
-  console.log('4) PRODUTOS RENDER ->', {
-    isAdminProp,
-    localStorageStaff: localStorage.getItem('is_staff'),
-    isAdminFinal: isAdmin,
-  });
-
   const cancelarEdicao = () => {
     setEditandoId(null);
     setForm(FORM_INICIAL);

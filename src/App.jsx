@@ -1,15 +1,17 @@
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { useState, useEffect, useCallback } from 'react';
 import Vendas from './features/vendas/vendas';
 import Produtos from './features/produtos/produtos';
 import Dashboard from './features/dashboard/dashboard';
-import { lerIsStaffStorage } from './services/api'; 
+import Assistente from './features/assistente/Assistente';
+import { lerIsStaffStorage, limparSessaoLocal, logoutOperador } from './services/api';
 import './App.css';
 
 const ROTAS_ATIVAS = [
   { to: '/', label: 'Vendas (PDV)' },
   { to: '/produtos', label: 'Estoque' },
   { to: '/dashboard', label: 'Relatórios' },
+  { to: '/assistente', label: 'Assistente IA' },
 ];
 
 const FUNCOES_EM_BREVE = [
@@ -86,11 +88,7 @@ function App() {
 
   const carregarDados = useCallback(() => {
     const baseUrl = import.meta.env.VITE_API_URL || '';
-    const token = localStorage.getItem('token');
     const headers = { 'Content-Type': 'application/json' };
-    if (token && token !== 'undefined') {
-      headers.Authorization = `Token ${token}`;
-    }
 
     fetch(`${baseUrl}/api/produtos/`, {
       method: 'GET',
@@ -100,7 +98,7 @@ function App() {
       .then((res) => {
         if (res.ok) return res.json();
         if (res.status === 401) {
-          localStorage.clear();
+          limparSessaoLocal();
           setAutenticado(false);
           setIsAdmin(false);
         } else if (res.status === 403) {
@@ -111,7 +109,7 @@ function App() {
       .then((data) => {
         setListaProdutos(Array.isArray(data) ? data : (data.results || []));
       })
-      .catch(() => console.warn('Aguardando login ou erro de conexão...'));
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -125,13 +123,12 @@ function App() {
 
   const handleLoginSuccess = () => {
     const staffSalvo = localStorage.getItem('is_staff') === 'true';
-    console.log('3) APP handleLoginSuccess -> isAdmin:', staffSalvo);
     setAutenticado(true);
     setIsAdmin(staffSalvo);
   };
 
-  const handleSair = () => {
-    localStorage.clear();
+  const handleSair = async () => {
+    await logoutOperador();
     setAutenticado(false);
     setIsAdmin(false);
     window.location.href = '/';
@@ -155,15 +152,27 @@ function App() {
           <Route
             path="/produtos"
             element={
-              <Produtos
-                produtos={listaProdutos}
-                isAdmin={isAdmin}
-                aoAlterar={carregarDados}
-              />
+              autenticado ? (
+                <Produtos
+                  produtos={listaProdutos}
+                  isAdmin={isAdmin}
+                  aoAlterar={carregarDados}
+                />
+              ) : (
+                <Navigate to="/" replace />
+              )
             }
           />
 
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route
+            path="/dashboard"
+            element={autenticado ? <Dashboard /> : <Navigate to="/" replace />}
+          />
+
+          <Route
+            path="/assistente"
+            element={autenticado ? <Assistente /> : <Navigate to="/" replace />}
+          />
         </Routes>
       </LayoutComSidebar>
     </Router>

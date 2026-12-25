@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import './vendas.css';
-import { loginOperador, registrarItensVenda, normalizarIsStaff } from '../../services/api';
+import { loginOperador, logoutOperador, registrarItensVenda } from '../../services/api';
 import { calcularTotaisTurno, montarResumoFechamento } from './caixaUtils';
 import { LoginCaixa } from './LoginCaixa';
 import { CarrinhoPdv } from './CarrinhoPdv';
@@ -23,8 +23,13 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
   const [feedback, setFeedback] = useState(null);
 
   const [vendasDoTurno, setVendasDoTurno] = useState(() => {
-    const salvo = localStorage.getItem('vendasDoTurno');
-    return salvo ? JSON.parse(salvo) : [];
+    try {
+      const salvo = localStorage.getItem('vendasDoTurno');
+      const parsed = salvo ? JSON.parse(salvo) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   });
 
   useEffect(() => {
@@ -101,14 +106,31 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
       return;
     }
 
-    const itensPayload = carrinho.map((item) => ({
-      produto: item.id,
-      quantidade_vendida: item.qtd,
-      metodo: metodoPagamento,
-      operador: operadorAtual,
-      valor_recebido: metodoPagamento === 'DIN' ? valorEntregue : totalGeral,
-      troco: metodoPagamento === 'DIN' ? trocoCalculado : 0,
-    }));
+    const entregueNum = Number(valorEntregue) || 0;
+    if (metodoPagamento === 'DIN' && entregueNum < totalGeral) {
+      setFeedback({
+        tipo: 'erro',
+        texto: `Valor recebido (R$ ${entregueNum.toFixed(2)}) é menor que o total (R$ ${totalGeral.toFixed(2)}).`,
+      });
+      return;
+    }
+
+    const trocoTotal = metodoPagamento === 'DIN' ? Math.max(0, entregueNum - totalGeral) : 0;
+
+    const itensPayload = carrinho.map((item, idx) => {
+      const subtotalItem = Number((item.preco * item.qtd).toFixed(2));
+      const valorRecebidoItem =
+        metodoPagamento === 'DIN' && idx === carrinho.length - 1
+          ? Number((subtotalItem + trocoTotal).toFixed(2))
+          : subtotalItem;
+
+      return {
+        produto: item.id,
+        quantidade_vendida: item.qtd,
+        metodo: metodoPagamento,
+        valor_recebido: valorRecebidoItem,
+      };
+    });
 
     try {
       await registrarItensVenda(itensPayload);
@@ -139,30 +161,20 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
 
     try {
       const data = await loginOperador(operadorAtual, senhaInput);
-      console.log('1) RESPOSTA /api/login/:', data);
 
-      if (data.token) {
-        localStorage.setItem('token', data.token);
-      }
       localStorage.setItem('operador', data.username || operadorAtual);
       localStorage.setItem('fundo', String(fundoCaixa));
       localStorage.setItem('is_staff', String(Boolean(data.is_staff)));
 
-      console.log('2) SALVO NO LOCALSTORAGE:', {
-        operador: localStorage.getItem('operador'),
-        is_staff: localStorage.getItem('is_staff'),
-        token: localStorage.getItem('token'),
-      });
-
+      setSenhaInput('');
       setCaixaAberto(true);
       if (onLoginSuccess) onLoginSuccess();
     } catch (err) {
-      console.error('ERRO NO LOGIN:', err);
       setErroLogin(err.message);
     }
   };
 
-  const fecharCaixa = () => {
+  const fecharCaixa = async () => {
     const resumo = montarResumoFechamento({
       operadorAtual,
       fundoCaixa,
@@ -170,11 +182,7 @@ function Vendas({ produtos = [], aoVender, onLoginSuccess }) {
     });
 
     alert(resumo);
-    localStorage.removeItem('token');
-    localStorage.removeItem('operador');
-    localStorage.removeItem('fundo');
-    localStorage.removeItem('is_staff');
-    localStorage.removeItem('vendasDoTurno');
+    await logoutOperador();
     window.location.href = '/';
   };
 
