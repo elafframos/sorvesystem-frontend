@@ -1,8 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "https://erp-sorveteria.onrender.com/api/:path*"
+      "source": "/api/(.*)",
+      "destination": "https://erp-sorveteria.onrender.com/api/$1"
     },
     {
       "source": "/(.*)",
