@@ -1,0 +1,121 @@
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: #f4f6f9;
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #0f172a;
+}
+
+.app-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  padding: 22px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.app-brand {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  padding: 4px 10px 18px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  margin-bottom: 16px;
+}
+
+.app-nav-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  padding: 0 10px;
+  margin-bottom: 8px;
+}
+
+.app-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #cbd5e1;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.app-nav-link:hover {
+  background-color: rgba(148, 163, 184, 0.1);
+  color: #ffffff;
+}
+
+.app-nav-link.active {
+  background-color: rgba(59, 130, 246, 0.18);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.app-nav-item-disabled {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  border: none;
+  background-color: transparent;
+  color: #94a3b8;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: default;
+}
+
+.app-badge-soon {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background-color: rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+}
+
+.app-sidebar-footer {
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-btn-logout {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background-color: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-btn-logout:hover {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #ffffff;
+}
+
+.app-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-content-unauth {
+  min-height: 100vh;
+}
