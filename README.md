@@ -1,6 +1,6 @@
 # 🍦 SorveSystem — Frontend
 
-> **Point of Sale and Inventory Management System** | Sistema de PDV e Gestão de Estoque
+> **Point of Sale, Inventory Management & AI Assistant** | Sistema de PDV, Gestão de Estoque e Assistente IA
 
 ### PDV (Ponto de Venda)
 ![Tela de Vendas](./screenshots/venda.png)
@@ -9,7 +9,7 @@
 ![Estoque](./screenshots/estoque.png)
 
 ### Relatórios de Vendas
-![Estoque](./screenshots/relatórios.png)
+![Relatórios](./screenshots/relatórios.png)
 
 ---
 
@@ -17,25 +17,26 @@
 
 🔗 **[sorvesystem-frontend.vercel.app](https://sorvesystem-frontend.vercel.app/)**
 
-> Credenciais de teste disponíveis no README do backend: [ERP-Sorveteria](https://github.com/elafframos/ERP-Sorveteria)
+> Backend (API REST em Django): [ERP-Sorveteria](https://github.com/elafframos/ERP-Sorveteria)
 
 ---
 
 ## 📋 Sobre o projeto | About
 
-**PT-BR:** Sistema completo de ponto de venda (PDV) e gestão de estoque desenvolvido para a **Picolé Super +**, substituindo 100% dos controles manuais em papel por uma plataforma digital customizada. O sistema gerencia mais de **3.000 itens** com consulta de saldo instantânea e reduziu o tempo de fechamento de caixa e auditoria de estoque em **90%**.
+**PT-BR:** Sistema completo de ponto de venda (PDV), gestão de estoque, relatórios e **Assistente de IA** desenvolvido para a **Picolé Super +**, substituindo 100% dos controles manuais em papel por uma plataforma digital customizada. O sistema gerencia mais de **3.000 itens** com consulta de saldo instantânea, controle de permissões (Operador vs. Administrador), emissão de comprovantes em PDF e reduziu o tempo de fechamento de caixa e auditoria de estoque em **80%–90%**.
 
-**EN:** Full point-of-sale (POS) and inventory management system built for **Picolé Super +**, replacing 100% of manual paper-based controls with a custom digital platform. The system manages over **3,000 items** with instant balance queries and reduced cash closing and stock audit time by **90%**.
+**EN:** Full point-of-sale (POS), inventory management, reporting, and **AI Assistant** platform built for **Picolé Super +**, replacing 100% of manual paper-based controls with a custom digital solution. Manages over **3,000 items** with instant balance queries, role-based access (Operator vs. Admin), PDF receipt generation, and reduced cash closing and stock audit time by **80%–90%**.
 
 ---
 
 ## ⚡ Destaques técnicos | Technical Highlights
 
-- **PDV otimizado para velocidade** — interface pensada para operação rápida em caixa
-- **Persistência local de dados** — nenhuma venda é perdida em caso de instabilidade de conexão ou recarregamento de página
-- **Identificadores Únicos Compostos** — solução criada para resolver conflito de códigos de barras duplicados nos produtos
-- **Autenticação via Token** — integração segura com o backend Django via Django Token Auth
-- **SPA integrada com API REST** — comunicação via Fetch API com o backend ERP-Sorveteria
+- **Sessão Segura & Rotas Protegidas** — integração com cookies `HttpOnly` (`credentials: 'include'`) e `X-CSRFToken`, sem armazenar tokens no `localStorage`, com logout real no backend (`POST /api/logout/`) e guarda de rotas para `/produtos`, `/dashboard` e `/assistente`
+- **Separação de Permissões (Operador vs. Admin)** — operadores visualizam o estoque em modo leitura e registram vendas; administradores (`is_staff`) têm acesso completo ao cadastro, edição e exclusão de produtos
+- **Envio Atômico de Vendas** — o carrinho inteiro é enviado em um único `POST /api/vendas/` atômico, com validação de pagamento em dinheiro no frontend e cálculo oficial de troco e operador no servidor
+- **Assistente de IA Integrado (`/assistente`)** — interface de chat com sugestões rápidas para consultar estoque baixo, produtos mais vendidos, vendas de hoje e resumo por forma de pagamento
+- **Comprovante PDF (DANFE simplificado)** — geração de comprovante via `jsPDF` com sanitização segura do nome do arquivo exportado
+- **Proxy *same-origin* na Vercel** — rewrites de `/api/(.*)` no `vercel.json` para comunicação segura entre frontend e API no Render
 
 ---
 
@@ -43,12 +44,13 @@
 
 | Camada | Tecnologia |
 |--------|-----------|
-| Frontend | React.js, JavaScript ES6+, Vite |
+| Frontend | React.js, JavaScript ES6+, Vite, React Router |
 | Estilização | CSS |
-| Autenticação | Django Token Auth (via API) |
-| Deploy | Vercel |
+| Autenticação & Segurança | Session Cookies `HttpOnly`, CSRF (`X-CSRFToken`), Route Guards |
+| Relatórios / PDF | jsPDF + jsPDF AutoTable |
+| Deploy | Vercel (proxy *same-origin* via `vercel.json`) |
 | Versionamento | Git & GitHub |
-| Variáveis de ambiente | Dotenv (.env) |
+| Variáveis de ambiente | Dotenv (`.env`) |
 
 ---
 
@@ -71,13 +73,11 @@ cd sorvesystem-frontend
 # Instale as dependências
 npm install
 
-# Configure as variáveis de ambiente
-cp .env.example .env
-# Edite o .env com a URL do seu backend
-
 # Rode o projeto
 npm run dev
 ```
+
+> **Dica para desenvolvimento local:** com `VITE_API_URL=` vazio no `.env`, configure um `server.proxy` para `/api` no `vite.config.js` apontando para o seu backend Django (`http://127.0.0.1:8000`). Em produção na Vercel, o arquivo `vercel.json` já faz o proxy de `/api/(.*)` para o Render.
 
 ---
 
