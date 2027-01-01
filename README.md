@@ -1,9 +1,12 @@
 # 🍦 SorveSystem — Frontend
 
 > **Point of Sale, Inventory Management & AI Assistant** | Sistema de PDV, Gestão de Estoque e Assistente IA
+<<<<<<< HEAD
 
-### PDV (Ponto de Venda)
+### Login
 ![Tela de Vendas](./screenshots/login.png)
+=======
+>>>>>>> c1312d69363554f55ea75309d5bbcfdbd896eb53
 
 ### PDV (Ponto de Venda)
 ![Tela de Vendas](./screenshots/venda.png)
@@ -13,9 +16,12 @@
 
 ### Relatórios de Vendas
 ![Relatórios](./screenshots/relatórios.png)
+<<<<<<< HEAD
 
-### Relatórios de Vendas
+### Assistente do ERP
 ![Relatórios](./screenshots/assistente.png)
+=======
+>>>>>>> c1312d69363554f55ea75309d5bbcfdbd896eb53
 
 ---
 
